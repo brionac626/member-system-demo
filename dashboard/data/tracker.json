@@ -1,0 +1,167 @@
+{
+  "project": {
+    "name": "Member System Microservice",
+    "subtitle": "無密碼 Email OTP + Google OAuth 會員管理微服務架構中樞",
+    "owner": "brionac626",
+    "hubRepo": "brionac626/member-system-demo",
+    "contractVersion": "0.1.0",
+    "updatedAt": "2026-12-28T09:40:00Z",
+    "pagesUrl": "https://brionac626.github.io/member-system-demo/"
+  },
+  "repos": [
+    {
+      "id": "hub",
+      "name": "member-system-demo",
+      "fullName": "brionac626/member-system-demo",
+      "role": "架構文件、OpenAPI 契約、追蹤儀表板中樞",
+      "visibility": "public",
+      "phase": "phase-1",
+      "stack": ["Markdown", "OpenAPI 3.1", "Vanilla HTML/CSS/JS"],
+      "hosting": "GitHub Pages",
+      "url": "https://github.com/brionac626/member-system-demo",
+      "healthcheckUrl": ""
+    },
+    {
+      "id": "backend",
+      "name": "member-service",
+      "fullName": "brionac626/member-service",
+      "role": "Go 會員管理與身份驗證微服務（Headless API）",
+      "visibility": "public",
+      "phase": "phase-2",
+      "stack": ["Go", "pgx/v5", "sqlc", "Neon Postgres", "Resend"],
+      "hosting": "GCP Cloud Run",
+      "url": "https://github.com/brionac626/member-service",
+      "healthcheckUrl": ""
+    },
+    {
+      "id": "frontend",
+      "name": "member-web-mvp",
+      "fullName": "brionac626/member-web-mvp",
+      "role": "MVP 展示與基礎管理前端（僅供 MVP 驗證）",
+      "visibility": "public",
+      "phase": "phase-3",
+      "stack": ["Vite", "React", "TypeScript", "Tailwind", "shadcn/ui"],
+      "hosting": "Cloudflare Pages",
+      "url": "https://github.com/brionac626/member-web-mvp",
+      "healthcheckUrl": ""
+    }
+  ],
+  "milestones": [
+    {
+      "id": "p1-arch",
+      "phase": "phase-1",
+      "phaseLabel": "階段一：架構中樞與契約",
+      "repo": "member-system-demo",
+      "title": "系統架構、安全設計、DB Schema、RBAC 與 4 份 ADR 文件",
+      "status": "done"
+    },
+    {
+      "id": "p1-openapi",
+      "phase": "phase-1",
+      "phaseLabel": "階段一：架構中樞與契約",
+      "repo": "member-system-demo",
+      "title": "前後端共用 OpenAPI 3.1 契約（18 個端點）與 CI 驗證",
+      "status": "done"
+    },
+    {
+      "id": "p1-dashboard",
+      "phase": "phase-1",
+      "phaseLabel": "階段一：架構中樞與契約",
+      "repo": "member-system-demo",
+      "title": "專案追蹤儀表板、Scalar 互動 API 文件與 GitHub Pages 工作流程",
+      "status": "done"
+    },
+    {
+      "id": "p2-scaffold",
+      "phase": "phase-2",
+      "phaseLabel": "階段二：Go 後端微服務",
+      "repo": "member-service",
+      "title": "初始化 Go 專案骨架、SQL Migrations 與 sqlc 產生層",
+      "status": "pending"
+    },
+    {
+      "id": "p2-auth",
+      "phase": "phase-2",
+      "phaseLabel": "階段二：Go 後端微服務",
+      "repo": "member-service",
+      "title": "實作 Email OTP (Resend)、Google OAuth (PKCE)、JWT + JWKS 與 Refresh Rotation",
+      "status": "pending"
+    },
+    {
+      "id": "p2-crud-audit",
+      "phase": "phase-2",
+      "phaseLabel": "階段二：Go 後端微服務",
+      "repo": "member-service",
+      "title": "實作 Self / Admin 會員 CRUD、RBAC、軟刪除與同 Transaction 稽核寫入",
+      "status": "pending"
+    },
+    {
+      "id": "p2-deploy",
+      "phase": "phase-2",
+      "phaseLabel": "階段二：Go 後端微服務",
+      "repo": "member-service",
+      "title": "Dockerfile 打包與部署至 GCP Cloud Run（串接 Neon Postgres）",
+      "status": "pending"
+    },
+    {
+      "id": "p3-scaffold",
+      "phase": "phase-3",
+      "phaseLabel": "階段三：MVP 前端",
+      "repo": "member-web-mvp",
+      "title": "初始化 Vite + React + TypeScript 專案並由 openapi.yaml 生成型別",
+      "status": "pending"
+    },
+    {
+      "id": "p3-auth-ui",
+      "phase": "phase-3",
+      "phaseLabel": "階段三：MVP 前端",
+      "repo": "member-web-mvp",
+      "title": "實作 Email OTP 登入頁、Google OAuth Callback 與靜默 Token 刷新",
+      "status": "pending"
+    },
+    {
+      "id": "p3-profile-admin",
+      "phase": "phase-3",
+      "phaseLabel": "階段三：MVP 前端",
+      "repo": "member-web-mvp",
+      "title": "實作個人資料頁 (/profile) 與管理員會員 CRUD / 稽核頁 (/admin/*)",
+      "status": "pending"
+    },
+    {
+      "id": "p3-deploy",
+      "phase": "phase-3",
+      "phaseLabel": "階段三：MVP 前端",
+      "repo": "member-web-mvp",
+      "title": "部署至 Cloudflare Pages 並完成端對端流程驗證",
+      "status": "pending"
+    }
+  ],
+  "endpoints": [
+    { "method": "GET", "path": "/healthz", "group": "System", "roles": "Public", "audited": false, "contract": "done", "backend": "pending", "frontend": "n/a" },
+    { "method": "GET", "path": "/.well-known/jwks.json", "group": "System", "roles": "Public", "audited": false, "contract": "done", "backend": "pending", "frontend": "n/a" },
+    { "method": "POST", "path": "/v1/auth/otp/request", "group": "Auth", "roles": "Public", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "POST", "path": "/v1/auth/otp/verify", "group": "Auth", "roles": "Public", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "GET", "path": "/v1/auth/oauth/google/start", "group": "Auth", "roles": "Public", "audited": false, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "GET", "path": "/v1/auth/oauth/google/callback", "group": "Auth", "roles": "Public", "audited": true, "contract": "done", "backend": "pending", "frontend": "n/a" },
+    { "method": "POST", "path": "/v1/auth/oauth/exchange", "group": "Auth", "roles": "Public", "audited": false, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "POST", "path": "/v1/auth/refresh", "group": "Auth", "roles": "Refresh Token", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "POST", "path": "/v1/auth/logout", "group": "Auth", "roles": "user, admin", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "GET", "path": "/v1/users/me", "group": "Self", "roles": "user, admin", "audited": false, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "PATCH", "path": "/v1/users/me", "group": "Self", "roles": "user, admin", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "DELETE", "path": "/v1/users/me", "group": "Self", "roles": "user, admin", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "GET", "path": "/v1/admin/users", "group": "Admin", "roles": "admin", "audited": false, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "POST", "path": "/v1/admin/users", "group": "Admin", "roles": "admin", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "GET", "path": "/v1/admin/users/{id}", "group": "Admin", "roles": "admin", "audited": false, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "PATCH", "path": "/v1/admin/users/{id}", "group": "Admin", "roles": "admin", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "DELETE", "path": "/v1/admin/users/{id}", "group": "Admin", "roles": "admin", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
+    { "method": "GET", "path": "/v1/admin/audit-logs", "group": "Admin", "roles": "admin", "audited": false, "contract": "done", "backend": "pending", "frontend": "pending" }
+  ],
+  "docs": [
+    { "title": "系統架構與部署演進", "desc": "三 Repo 拓樸、Serverless MVP 至 GCP 遷移路線", "path": "docs/architecture.md" },
+    { "title": "驗證與安全設計", "desc": "Email OTP、Google OAuth (PKCE)、JWT/JWKS 與 Token Rotation", "path": "docs/auth-and-security.md" },
+    { "title": "資料庫 Schema 設計", "desc": "ER 圖、6 張核心表 DDL、Neon PgBouncer 與 pgx 設定", "path": "docs/database-schema.md" },
+    { "title": "RBAC 與稽核規範", "desc": "權限矩陣、軟刪除匿名化與標準化稽核事件清單", "path": "docs/rbac-and-audit.md" },
+    { "title": "外部專案接入指南", "desc": "Go / TypeScript 本地離線 JWKS 驗簽範例", "path": "docs/integration-guide.md" },
+    { "title": "OpenAPI 3.1 契約原始檔", "desc": "前後端唯一介面契約定義（18 端點）", "path": "contracts/openapi.yaml" }
+  ]
+}

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const saved = localStorage.getItem("color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>Member System Hub — 專案架構與追蹤儀表板</title>
+  <meta name="description" content="最小化會員管理與無密碼 / Google OAuth 驗證微服務的三 Repo 架構中樞與追蹤儀表板" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div>
+          <p class="brand-title" id="project-name">Member System Microservice</p>
+          <p class="brand-sub" id="project-subtitle">架構中樞・OpenAPI 契約・三 Repo 追蹤儀表板</p>
+        </div>
+      </div>
+      <nav class="topbar-actions" aria-label="主要導覽">
+        <a class="btn btn-primary" href="./api-docs.html">互動式 API 文件</a>
+        <a class="btn btn-ghost" href="https://github.com/brionac626/member-system-demo" target="_blank" rel="noopener noreferrer">GitHub Hub</a>
+        <button type="button" class="btn btn-icon" id="theme-toggle" aria-label="切換深淺色主題">
+          <span class="theme-opt theme-opt-to-dark" aria-hidden="true">🌙</span>
+          <span class="theme-opt theme-opt-to-light" aria-hidden="true">☀️</span>
+          <span class="sr-only theme-opt theme-opt-to-dark">切換為深色主題</span>
+          <span class="sr-only theme-opt theme-opt-to-light">切換為淺色主題</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="kpi-grid" aria-label="專案總覽指標">
+      <article class="kpi-card">
+        <p class="kpi-label">整體里程碑進度</p>
+        <p class="kpi-value" id="kpi-progress">--%</p>
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="kpi-progress-bar"></div>
+        </div>
+        <p class="kpi-meta" id="kpi-progress-meta">載入中...</p>
+      </article>
+      <article class="kpi-card">
+        <p class="kpi-label">Public Repos 狀態</p>
+        <p class="kpi-value" id="kpi-repos">-- / 3</p>
+        <p class="kpi-meta" id="kpi-repos-meta">同步時間：--</p>
+      </article>
+      <article class="kpi-card">
+        <p class="kpi-label">OpenAPI 契約端點</p>
+        <p class="kpi-value" id="kpi-endpoints">--</p>
+        <p class="kpi-meta" id="kpi-contract-version">版本：--</p>
+      </article>
+      <article class="kpi-card">
+        <p class="kpi-label">架構模式</p>
+        <p class="kpi-value kpi-value-sm">Go + Neon</p>
+        <p class="kpi-meta">Email OTP・Google OAuth・JWKS 離線驗簽</p>
+      </article>
+    </section>
+
+    <section class="section" aria-labelledby="repos-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="repos-heading">三 Repo 狀態總覽</h2>
+          <p class="section-desc">由 GitHub Actions 透過內建 GITHUB_TOKEN 自動同步 Public Repo 狀態（免設定 PAT）。</p>
+        </div>
+      </div>
+      <div class="repo-grid" id="repo-grid" aria-live="polite"></div>
+    </section>
+
+    <section class="section" aria-labelledby="milestones-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="milestones-heading">階段里程碑追蹤</h2>
+          <p class="section-desc">依三階段推進：架構中樞 → Go 後端微服務 → MVP 前端。</p>
+        </div>
+        <div class="filter-bar" role="group" aria-label="篩選階段">
+          <button type="button" class="chip is-active" data-phase="all" aria-pressed="true">全部階段</button>
+          <button type="button" class="chip" data-phase="phase-1" aria-pressed="false">階段一</button>
+          <button type="button" class="chip" data-phase="phase-2" aria-pressed="false">階段二</button>
+          <button type="button" class="chip" data-phase="phase-3" aria-pressed="false">階段三</button>
+        </div>
+      </div>
+      <ul class="milestone-list" id="milestone-list"></ul>
+    </section>
+
+    <section class="section" aria-labelledby="api-matrix-caption">
+      <div class="section-head">
+        <div>
+          <h2 id="api-matrix-heading">API 契約與實作進度矩陣</h2>
+          <p class="section-desc">所有端點以 <code>contracts/openapi.yaml</code> 為唯一基準，並標註是否同步寫入稽核紀錄。</p>
+        </div>
+        <div class="filter-bar" role="group" aria-label="篩選 API 分類">
+          <button type="button" class="chip is-active" data-group="all" aria-pressed="true">全部</button>
+          <button type="button" class="chip" data-group="System" aria-pressed="false">System</button>
+          <button type="button" class="chip" data-group="Auth" aria-pressed="false">Auth</button>
+          <button type="button" class="chip" data-group="Self" aria-pressed="false">Self</button>
+          <button type="button" class="chip" data-group="Admin" aria-pressed="false">Admin</button>
+        </div>
+      </div>
+      <div tabindex="0" role="region" aria-labelledby="api-matrix-caption" class="table-wrapper">
+        <table class="api-table">
+          <caption id="api-matrix-caption" class="sr-only">API 契約與前後端實作狀態對照表</caption>
+          <thead>
+            <tr>
+              <th scope="col">端點路徑</th>
+              <th scope="col">分類</th>
+              <th scope="col">存取權限</th>
+              <th scope="col">寫入稽核</th>
+              <th scope="col">契約</th>
+              <th scope="col">Go 後端</th>
+              <th scope="col">MVP 前端</th>
+            </tr>
+          </thead>
+          <tbody id="api-matrix-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="docs-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="docs-heading">核心文件快速導覽</h2>
+          <p class="section-desc">所有設計規格、資料庫 DDL 與架構決策皆維護於本倉庫 <code>docs/</code> 目錄。</p>
+        </div>
+      </div>
+      <div class="docs-grid" id="docs-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>Member System Architecture Hub • Single Source of Truth</p>
+      <p id="footer-sync">最後資料更新：--</p>
+    </div>
+  </footer>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

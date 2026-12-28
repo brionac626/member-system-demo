@@ -1,0 +1,55 @@
+name: Validate Contracts & Docs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Lint OpenAPI 3.1 contract
+        run: npx -y @redocly/cli lint contracts/openapi.yaml
+
+      - name: Validate tracker JSON files
+        run: jq empty dashboard/data/tracker.json dashboard/data/repos-status.json
+
+      - name: Verify internal Markdown links
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          root = pathlib.Path(".")
+          md_files = [root / "README.md", *sorted((root / "docs").rglob("*.md"))]
+          link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+          errors = []
+
+          for md in md_files:
+              text = md.read_text(encoding="utf-8")
+              for target in link_re.findall(text):
+                  if target.startswith(("http://", "https://", "mailto:", "#")):
+                      continue
+                  clean = target.split("#", 1)[0]
+                  if not clean:
+                      continue
+                  resolved = (md.parent / clean).resolve()
+                  if not resolved.exists():
+                      errors.append(f"{md}: broken link -> {target}")
+
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print(f"Verified {len(md_files)} markdown files with 0 broken links.")
+          PY

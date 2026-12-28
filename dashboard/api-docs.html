@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const saved = localStorage.getItem("color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>Member Service API — 互動式 OpenAPI 3.1 文件</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bar-bg: light-dark(#ffffff, #161b22);
+      --bar-border: light-dark(#d8dee4, #30363d);
+      --bar-text: light-dark(#1f2328, #e6edf3);
+      --bar-accent: light-dark(#0969da, #58a6ff);
+    }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+    }
+    .api-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.65rem 1.25rem;
+      background: var(--bar-bg);
+      color: var(--bar-text);
+      border-bottom: 1px solid var(--bar-border);
+      font-size: 0.875rem;
+    }
+    .api-nav a {
+      color: var(--bar-accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .api-nav a:hover {
+      text-decoration: underline;
+    }
+    .api-nav-links {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="api-nav">
+    <strong>Member Service API（OpenAPI 3.1）</strong>
+    <nav class="api-nav-links" aria-label="文件導覽">
+      <a href="./index.html">← 返回追蹤儀表板</a>
+      <a href="./openapi.yaml" target="_blank" rel="noopener noreferrer">下載 openapi.yaml</a>
+    </nav>
+  </header>
+
+  <script
+    id="api-reference"
+    data-url="./openapi.yaml"
+    data-configuration='{"theme":"default","hideDownloadButton":false}'
+  ></script>
+  <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+</body>
+</html>

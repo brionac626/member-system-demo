@@ -1,0 +1,1076 @@
+openapi: 3.1.0
+info:
+  title: Member Service API
+  version: 0.1.0
+  summary: 最小化會員管理與無密碼 / Google OAuth 身份驗證微服務 API 契約
+  description: |
+    本契約為三 Repo 會員管理微服務的唯一 API 基準（Single Source of Truth）：
+    - 後端實作：`brionac626/member-service` (Go + PostgreSQL)
+    - MVP 前端：`brionac626/member-web-mvp` (Vite + React + TypeScript)
+    - 認證方式：6 位數 Email OTP 無密碼登入、Google OAuth 2.0 (PKCE)
+    - 跨專案驗簽：透過 `GET /.well-known/jwks.json` 進行本地離線 JWT 驗簽
+    - 稽核紀錄：所有認證事件與資料寫入操作（CUD）皆於同 Transaction 同步記錄
+  license:
+    name: MIT
+    url: https://github.com/brionac626/member-system-demo/blob/main/LICENSE
+
+servers:
+  - url: https://{host}
+    description: Member Service API endpoint (Cloud Run or local reverse proxy)
+    variables:
+      host:
+        default: api.member-service.internal
+        description: Deployed host name
+
+tags:
+  - name: System
+    description: 系統健康檢查與服務探索端點
+  - name: Auth
+    description: Email OTP 無密碼登入、Google OAuth 2.0 (PKCE)、Token 刷新與登出
+  - name: Self
+    description: 會員自我管理端點（一般使用者與管理員皆僅限操作自己）
+  - name: Admin
+    description: 管理員專用端點（需具備 `admin` 角色）
+
+paths:
+  /healthz:
+    get:
+      tags: [System]
+      operationId: getHealthz
+      summary: 服務健康檢查
+      description: 檢查 API 服務存活狀態與 PostgreSQL 資料庫連線。不寫入稽核紀錄。
+      security: []
+      responses:
+        '200':
+          description: 服務正常運作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: 相依服務（如資料庫）不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /.well-known/jwks.json:
+    get:
+      tags: [System]
+      operationId: getJwks
+      summary: 取得 JWT 驗簽公鑰集合（JWKS）
+      description: 公開目前有效與金鑰輪換寬限期內之非對稱公鑰（Ed25519 / RS256），供外部微服務快取並本地離線驗證 Access Token。
+      security: []
+      responses:
+        '200':
+          description: JWKS 公鑰集合
+          headers:
+            Cache-Control:
+              description: 建議快取策略
+              schema:
+                type: string
+                example: public, max-age=3600
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JwksResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/auth/otp/request:
+    post:
+      tags: [Auth]
+      operationId: requestEmailOtp
+      summary: 請求寄送 6 位數 Email OTP 驗證碼
+      description: |
+        寄送 6 位數一次性驗證碼至指定 Email（有效 5 分鐘，最多嘗試 5 次）。
+        為防止帳號枚舉，不論 Email 是否已註冊皆統一回傳 `202 Accepted`。
+        寫入稽核事件：`auth.otp.requested`。
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/SourceServiceHeader'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpRequestInput'
+      responses:
+        '202':
+          description: 已受理寄送請求
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpRequestResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/auth/otp/verify:
+    post:
+      tags: [Auth]
+      operationId: verifyEmailOtp
+      summary: 驗證 Email OTP 並登入（首次自動註冊）
+      description: |
+        驗證 6 位數 OTP。若為首次登入且 Email 尚未建檔，將自動建立會員帳號（若 Email 在 `BOOTSTRAP_ADMIN_EMAILS` 中則賦予 `admin`，否則為 `user`）。
+        成功時回傳 Access Token 並透過 `Set-Cookie` 寫入 `HttpOnly` Refresh Token Cookie。
+        寫入稽核事件：`auth.otp.verified`（或失敗時 `auth.otp.failed`）及首次建立之 `user.created`。
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/SourceServiceHeader'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpVerifyInput'
+      responses:
+        '200':
+          description: 驗證成功並簽發 Token
+          headers:
+            Set-Cookie:
+              description: HttpOnly Secure SameSite=Lax Refresh Token Cookie
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/auth/oauth/google/start:
+    get:
+      tags: [Auth]
+      operationId: startGoogleOAuth
+      summary: 啟動 Google OAuth 2.0 (PKCE) 登入流程
+      description: 驗證 `redirect_uri` 白名單，建立 `state` 與 PKCE `code_verifier` 後 302 導向 Google 授權頁。
+      security: []
+      parameters:
+        - name: redirect_uri
+          in: query
+          required: true
+          description: 授權完成後導回前端的回調 URL（必須在後端設定的白名單清單中）
+          schema:
+            type: string
+            format: uri
+            example: https://member-mvp.example.com/auth/callback
+      responses:
+        '302':
+          description: 重新導向至 Google OAuth 授權頁面
+          headers:
+            Location:
+              description: Google Authorization URL
+              schema:
+                type: string
+                format: uri
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /v1/auth/oauth/google/callback:
+    get:
+      tags: [Auth]
+      operationId: handleGoogleOAuthCallback
+      summary: Google OAuth 2.0 回調端點
+      description: |
+        由 Google 重新導向呼叫。後端驗證 `state`、以 `code` + `pkce_verifier` + `client_secret` 換取並驗證 Google `id_token`（須確保 `email_verified = true`），
+        完成帳號查詢／自動關聯／自動註冊後，產生一次性短效 `exchange_code`（30 秒 TTL）並 302 導回前端指定之 `redirect_uri`。
+        寫入稽核事件：`auth.oauth.login`、必要時 `auth.oauth.linked` 與 `user.created`。
+      security: []
+      parameters:
+        - name: state
+          in: query
+          required: true
+          description: OAuth CSRF 防護狀態碼
+          schema:
+            type: string
+        - name: code
+          in: query
+          required: true
+          description: Google 回傳之 Authorization Code
+          schema:
+            type: string
+      responses:
+        '302':
+          description: 驗證完成，導回前端並附帶一次性 `code`（`exchange_code`）
+          headers:
+            Location:
+              description: Frontend callback URL with short-lived exchange code
+              schema:
+                type: string
+                format: uri
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/auth/oauth/exchange:
+    post:
+      tags: [Auth]
+      operationId: exchangeOAuthCode
+      summary: 以一次性 exchange_code 換取 Token
+      description: 前端在 `/auth/callback` 頁面將後端回傳的一次性 `code` 送回此端點，換取 Access Token 與 `HttpOnly` Refresh Token Cookie。
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/SourceServiceHeader'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OAuthExchangeInput'
+      responses:
+        '200':
+          description: 交換成功並簽發 Token
+          headers:
+            Set-Cookie:
+              description: HttpOnly Secure SameSite=Lax Refresh Token Cookie
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshAuthToken
+      summary: 刷新 Access Token（Refresh Token Rotation）
+      description: |
+        優先讀取 `HttpOnly` Refresh Token Cookie；若為非瀏覽器客戶端亦可透過 Request Body 傳入 `refresh_token`。
+        每次刷新會作廢舊 Refresh Token 並簽發新的一組 Token；若偵測到已撤銷 Token 遭重用，立即撤銷整條 `family_id` Session 鏈並寫入 `auth.token.reuse_detected`。
+        寫入稽核事件：`auth.token.refreshed` 或 `auth.token.reuse_detected`。
+      security:
+        - RefreshCookieAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/SourceServiceHeader'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenInput'
+      responses:
+        '200':
+          description: 刷新成功
+          headers:
+            Set-Cookie:
+              description: Rotated HttpOnly Refresh Token Cookie
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logoutSession
+      summary: 登出並撤銷當前 Refresh Session
+      description: 撤銷當前 Refresh Token（Cookie 或 Body 提供）並清除瀏覽器 Cookie。寫入稽核事件：`auth.logout`。
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SourceServiceHeader'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenInput'
+      responses:
+        '204':
+          description: 登出成功
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/users/me:
+    get:
+      tags: [Self]
+      operationId: getCurrentUser
+      summary: 取得目前登入會員的個人資料與綁定身份
+      description: 目標會員 ID 一律取自 Access Token `sub`。不寫入稽核紀錄。
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: 會員詳情與已綁定登入方式
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    patch:
+      tags: [Self]
+      operationId: updateCurrentUser
+      summary: 修改目前登入會員的個人資料（白名單欄位）
+      description: |
+        僅允許修改 `display_name` 與 `avatar_url`，任何 `role`、`status`、`email` 欄位將被拒絕或忽略以防止 Mass Assignment。
+        寫入稽核事件：`user.self_updated`。
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SourceServiceHeader'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSelfInput'
+      responses:
+        '200':
+          description: 更新後的會員資料
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    delete:
+      tags: [Self]
+      operationId: deleteCurrentUser
+      summary: 軟刪除並匿名化目前登入會員的帳號
+      description: |
+        將目前會員標記為 `deleted`、匿名化個人識別資訊、清除 OAuth 綁定並撤銷所有 Refresh Token。
+        若目前會員為系統中最後一位 `active` 管理員，將拒絕刪除並回傳 `409 Conflict`。
+        寫入稽核事件：`user.self_deleted`。
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SourceServiceHeader'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '204':
+          description: 帳號已軟刪除並撤銷 Session
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/admin/users:
+    get:
+      tags: [Admin]
+      operationId: adminListUsers
+      summary: 管理員分頁查詢全體會員列表
+      description: 僅限 `admin` 角色存取。支援關鍵字搜尋（Email / 顯示名稱）、角色與狀態篩選。不寫入稽核紀錄。
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: 頁碼（從 1 開始）
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          description: 每頁筆數
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: q
+          in: query
+          description: 模糊搜尋關鍵字（比對 email 或 display_name）
+          schema:
+            type: string
+            maxLength: 100
+        - name: role
+          in: query
+          description: 角色篩選
+          schema:
+            $ref: '#/components/schemas/UserRole'
+        - name: status
+          in: query
+          description: 狀態篩選
+          schema:
+            $ref: '#/components/schemas/UserStatus'
+      responses:
+        '200':
+          description: 分頁會員列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUsersResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    post:
+      tags: [Admin]
+      operationId: adminCreateUser
+      summary: 管理員預先建立會員
+      description: |
+        僅限 `admin` 角色。可預先建立一般使用者或新管理員，後續由該使用者透過 Email OTP 或 Google OAuth 驗證登入。
+        寫入稽核事件：`admin.user.created`。
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SourceServiceHeader'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCreateUserInput'
+      responses:
+        '201':
+          description: 會員建立成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/admin/users/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: 目標會員 UUIDv7
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      tags: [Admin]
+      operationId: adminGetUser
+      summary: 管理員查詢單一會員詳情
+      description: 僅限 `admin` 角色。回傳指定會員資料與其綁定的第三方身份列表。不寫入稽核紀錄。
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: 會員詳情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags: [Admin]
+      operationId: adminUpdateUser
+      summary: 管理員修改會員資料、角色或狀態
+      description: |
+        僅限 `admin` 角色。可修改 `display_name`、`avatar_url`、`role`、`status`（`active` / `suspended`）。
+        若操作會導致系統內沒有任何 `active` 管理員，回傳 `409 Conflict`。若將會員設為 `suspended`，同時撤銷其所有 Refresh Token。
+        寫入稽核事件：`admin.user.updated`、`admin.user.role_changed`、`admin.user.status_changed`。
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SourceServiceHeader'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUpdateUserInput'
+      responses:
+        '200':
+          description: 更新後的會員資料
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+    delete:
+      tags: [Admin]
+      operationId: adminDeleteUser
+      summary: 管理員軟刪除並匿名化指定會員
+      description: |
+        僅限 `admin` 角色。將目標會員軟刪除、匿名化個資並撤銷所有 Session。禁止刪除最後一位 `active` 管理員。
+        寫入稽核事件：`admin.user.deleted`。
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SourceServiceHeader'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '204':
+          description: 軟刪除成功
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/admin/audit-logs:
+    get:
+      tags: [Admin]
+      operationId: adminListAuditLogs
+      summary: 管理員查詢操作稽核紀錄
+      description: 僅限 `admin` 角色。依時間倒序分頁回傳所有認證與寫入操作之不可竄改稽核紀錄。不寫入稽核紀錄。
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: actor_id
+          in: query
+          description: 篩選操作者會員 UUID
+          schema:
+            type: string
+            format: uuid
+        - name: target_user_id
+          in: query
+          description: 篩選受影響之目標會員 UUID
+          schema:
+            type: string
+            format: uuid
+        - name: action
+          in: query
+          description: 篩選稽核事件類型（如 `user.self_updated`、`admin.user.role_changed`）
+          schema:
+            type: string
+        - name: from
+          in: query
+          description: 起始時間（RFC 3339）
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: 結束時間（RFC 3339）
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: 分頁稽核紀錄列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditLogsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 由 member-service 簽發之短效 Access Token（15 分鐘），使用 EdDSA / RS256 簽章。
+    RefreshCookieAuth:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+      description: HttpOnly Secure SameSite=Lax Refresh Token Cookie（14 天效期，支援 Rotation）。
+
+  parameters:
+    SourceServiceHeader:
+      name: X-Source-Service
+      in: header
+      required: false
+      description: 呼叫端專案識別名稱（如 `member-web-mvp`、`billing-api`），將寫入 `audit_logs.source_service`。
+      schema:
+        type: string
+        maxLength: 64
+        example: member-web-mvp
+    RequestIdHeader:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: 呼叫端傳遞之追蹤請求 ID；若未提供則由後端自動生成。
+      schema:
+        type: string
+        maxLength: 64
+
+  responses:
+    BadRequest:
+      description: 請求參數或格式不合法
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: 未提供憑證、憑證過期、簽章無效或驗證碼錯誤
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: 權限不足（非 admin 角色）或帳號已停權／未通過 Email 驗證
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: 查無目標資源
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: 資源衝突（如 Email 重複，或嘗試降權／停權／刪除最後一位 active 管理員）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: 超過速率限制（Rate Limit）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    UserRole:
+      type: string
+      enum: [user, admin]
+
+    UserStatus:
+      type: string
+      enum: [active, suspended, deleted]
+
+    IdentityProvider:
+      type: string
+      enum: [google]
+
+    HealthResponse:
+      type: object
+      required: [status, database, version, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+          example: ok
+        database:
+          type: string
+          enum: [ok]
+          example: ok
+        version:
+          type: string
+          example: 0.1.0
+        timestamp:
+          type: string
+          format: date-time
+
+    JwkKey:
+      type: object
+      required: [kty, kid, use, alg]
+      properties:
+        kty:
+          type: string
+          example: OKP
+        crv:
+          type: string
+          example: Ed25519
+        kid:
+          type: string
+          example: key-2026-12
+        use:
+          type: string
+          example: sig
+        alg:
+          type: string
+          example: EdDSA
+        x:
+          type: string
+          description: Ed25519 public key (Base64URL)
+        n:
+          type: string
+          description: RSA modulus (when kty=RSA)
+        e:
+          type: string
+          description: RSA exponent (when kty=RSA)
+
+    JwksResponse:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/JwkKey'
+
+    OtpRequestInput:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: alice@example.com
+
+    OtpRequestResponse:
+      type: object
+      required: [message, expires_in, resend_after]
+      properties:
+        message:
+          type: string
+          example: If the email is valid, a 6-digit verification code has been sent.
+        expires_in:
+          type: integer
+          description: 驗證碼有效秒數
+          example: 300
+        resend_after:
+          type: integer
+          description: 建議冷卻重寄秒數
+          example: 60
+
+    OtpVerifyInput:
+      type: object
+      additionalProperties: false
+      required: [email, code]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: alice@example.com
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+          description: 6 位數數字驗證碼
+          example: '482913'
+
+    OAuthExchangeInput:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          minLength: 16
+          maxLength: 256
+          description: 後端 OAuth callback 導回前端時附帶的一次性 exchange_code
+
+    RefreshTokenInput:
+      type: object
+      additionalProperties: false
+      properties:
+        refresh_token:
+          type: string
+          description: 非瀏覽器客戶端（不使用 Cookie）時可選傳之 Refresh Token
+
+    AuthTokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in, user]
+      properties:
+        access_token:
+          type: string
+          description: 短效 JWT Access Token（15 分鐘）
+        token_type:
+          type: string
+          enum: [Bearer]
+          example: Bearer
+        expires_in:
+          type: integer
+          description: Access Token 有效秒數
+          example: 900
+        refresh_token:
+          type: string
+          description: 僅於客戶端明確請求非 Cookie 模式時回傳；瀏覽器端一律透過 HttpOnly Cookie 傳遞
+        user:
+          $ref: '#/components/schemas/User'
+
+    User:
+      type: object
+      required:
+        - id
+        - email
+        - email_verified
+        - display_name
+        - avatar_url
+        - role
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        email_verified:
+          type: boolean
+        display_name:
+          type: string
+          maxLength: 100
+        avatar_url:
+          type: string
+          maxLength: 500
+        role:
+          $ref: '#/components/schemas/UserRole'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        deleted_at:
+          type: [string, 'null']
+          format: date-time
+
+    UserIdentity:
+      type: object
+      required: [id, provider, provider_email, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        provider:
+          $ref: '#/components/schemas/IdentityProvider'
+        provider_email:
+          type: string
+          format: email
+        created_at:
+          type: string
+          format: date-time
+
+    UserDetail:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          required: [identities]
+          properties:
+            identities:
+              type: array
+              items:
+                $ref: '#/components/schemas/UserIdentity'
+
+    UpdateSelfInput:
+      type: object
+      additionalProperties: false
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Alice Chen
+        avatar_url:
+          type: string
+          maxLength: 500
+          example: https://example.com/avatars/alice.png
+
+    AdminCreateUserInput:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        display_name:
+          type: string
+          maxLength: 100
+          default: ''
+        avatar_url:
+          type: string
+          maxLength: 500
+          default: ''
+        role:
+          $ref: '#/components/schemas/UserRole'
+          default: user
+
+    AdminUpdateUserInput:
+      type: object
+      additionalProperties: false
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        avatar_url:
+          type: string
+          maxLength: 500
+        role:
+          $ref: '#/components/schemas/UserRole'
+        status:
+          type: string
+          enum: [active, suspended]
+          description: 刪除會員請呼叫 DELETE /v1/admin/users/{id}
+
+    PaginationMeta:
+      type: object
+      required: [page, page_size, total_items, total_pages]
+      properties:
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        total_items:
+          type: integer
+          example: 42
+        total_pages:
+          type: integer
+          example: 3
+
+    PaginatedUsersResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    AuditLogEntry:
+      type: object
+      required:
+        - id
+        - actor_type
+        - action
+        - resource_type
+        - source_service
+        - request_id
+        - changes
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_type:
+          type: string
+          enum: [user, admin, system, anonymous]
+        actor_id:
+          type: [string, 'null']
+          format: uuid
+        actor_role:
+          type: string
+          example: admin
+        action:
+          type: string
+          example: admin.user.role_changed
+        resource_type:
+          type: string
+          example: user
+        target_user_id:
+          type: [string, 'null']
+          format: uuid
+        source_service:
+          type: string
+          example: member-web-mvp
+        request_id:
+          type: string
+        ip_address:
+          type: [string, 'null']
+        user_agent:
+          type: string
+        changes:
+          type: object
+          additionalProperties: true
+          description: 僅含脫敏後之變更前後 Diff 與必要事件上下文
+        created_at:
+          type: string
+          format: date-time
+
+    PaginatedAuditLogsResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogEntry'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code:
+              type: string
+              description: 機器可判讀的標準錯誤碼
+              example: OTP_INVALID
+            message:
+              type: string
+              description: 人類可讀的錯誤說明
+              example: The verification code is invalid or has expired.
+            request_id:
+              type: string
+              example: req_0195f1b2abcd
+            details:
+              type: object
+              additionalProperties: true
