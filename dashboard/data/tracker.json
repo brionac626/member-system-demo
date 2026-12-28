@@ -5,7 +5,7 @@
     "owner": "brionac626",
     "hubRepo": "brionac626/member-system-demo",
     "contractVersion": "0.1.0",
-    "updatedAt": "2026-12-28T09:40:00Z",
+    "updatedAt": "2026-12-28T11:16:00Z",
     "pagesUrl": "https://brionac626.github.io/member-system-demo/"
   },
   "repos": [
@@ -28,7 +28,7 @@
       "role": "Go 會員管理與身份驗證微服務（Headless API）",
       "visibility": "public",
       "phase": "phase-2",
-      "stack": ["Go", "pgx/v5", "sqlc", "Neon Postgres", "Resend"],
+      "stack": ["Go 1.27.5", "chi/v5", "pgx/v5", "sqlc", "Neon PG 19", "Ed25519"],
       "hosting": "GCP Cloud Run",
       "url": "https://github.com/brionac626/member-service",
       "healthcheckUrl": ""
@@ -76,16 +76,16 @@
       "phase": "phase-2",
       "phaseLabel": "階段二：Go 後端微服務",
       "repo": "member-service",
-      "title": "初始化 Go 專案骨架、SQL Migrations 與 sqlc 產生層",
-      "status": "pending"
+      "title": "初始化 Go 1.27.5 專案骨架、PG 19 Migrations 與 sqlc 產生層",
+      "status": "done"
     },
     {
       "id": "p2-auth",
       "phase": "phase-2",
       "phaseLabel": "階段二：Go 後端微服務",
       "repo": "member-service",
-      "title": "實作 Email OTP (Resend)、Google OAuth (PKCE)、JWT + JWKS 與 Refresh Rotation",
-      "status": "pending"
+      "title": "實作 Email OTP (Resend)、Google OAuth (PKCE)、Ed25519 JWT/JWKS 與 Refresh Rotation",
+      "status": "done"
     },
     {
       "id": "p2-crud-audit",
@@ -93,14 +93,14 @@
       "phaseLabel": "階段二：Go 後端微服務",
       "repo": "member-service",
       "title": "實作 Self / Admin 會員 CRUD、RBAC、軟刪除與同 Transaction 稽核寫入",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "p2-deploy",
       "phase": "phase-2",
       "phaseLabel": "階段二：Go 後端微服務",
       "repo": "member-service",
-      "title": "Dockerfile 打包與部署至 GCP Cloud Run（串接 Neon Postgres）",
+      "title": "Dockerfile 打包與部署至 GCP Cloud Run（串接 Neon Postgres 19）",
       "status": "pending"
     },
     {
@@ -137,24 +137,24 @@
     }
   ],
   "endpoints": [
-    { "method": "GET", "path": "/healthz", "group": "System", "roles": "Public", "audited": false, "contract": "done", "backend": "pending", "frontend": "n/a" },
-    { "method": "GET", "path": "/.well-known/jwks.json", "group": "System", "roles": "Public", "audited": false, "contract": "done", "backend": "pending", "frontend": "n/a" },
-    { "method": "POST", "path": "/v1/auth/otp/request", "group": "Auth", "roles": "Public", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "POST", "path": "/v1/auth/otp/verify", "group": "Auth", "roles": "Public", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "GET", "path": "/v1/auth/oauth/google/start", "group": "Auth", "roles": "Public", "audited": false, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "GET", "path": "/v1/auth/oauth/google/callback", "group": "Auth", "roles": "Public", "audited": true, "contract": "done", "backend": "pending", "frontend": "n/a" },
-    { "method": "POST", "path": "/v1/auth/oauth/exchange", "group": "Auth", "roles": "Public", "audited": false, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "POST", "path": "/v1/auth/refresh", "group": "Auth", "roles": "Refresh Token", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "POST", "path": "/v1/auth/logout", "group": "Auth", "roles": "user, admin", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "GET", "path": "/v1/users/me", "group": "Self", "roles": "user, admin", "audited": false, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "PATCH", "path": "/v1/users/me", "group": "Self", "roles": "user, admin", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "DELETE", "path": "/v1/users/me", "group": "Self", "roles": "user, admin", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "GET", "path": "/v1/admin/users", "group": "Admin", "roles": "admin", "audited": false, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "POST", "path": "/v1/admin/users", "group": "Admin", "roles": "admin", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "GET", "path": "/v1/admin/users/{id}", "group": "Admin", "roles": "admin", "audited": false, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "PATCH", "path": "/v1/admin/users/{id}", "group": "Admin", "roles": "admin", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "DELETE", "path": "/v1/admin/users/{id}", "group": "Admin", "roles": "admin", "audited": true, "contract": "done", "backend": "pending", "frontend": "pending" },
-    { "method": "GET", "path": "/v1/admin/audit-logs", "group": "Admin", "roles": "admin", "audited": false, "contract": "done", "backend": "pending", "frontend": "pending" }
+    { "method": "GET", "path": "/healthz", "group": "System", "roles": "Public", "audited": false, "contract": "done", "backend": "done", "frontend": "n/a" },
+    { "method": "GET", "path": "/.well-known/jwks.json", "group": "System", "roles": "Public", "audited": false, "contract": "done", "backend": "done", "frontend": "n/a" },
+    { "method": "POST", "path": "/v1/auth/otp/request", "group": "Auth", "roles": "Public", "audited": true, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "POST", "path": "/v1/auth/otp/verify", "group": "Auth", "roles": "Public", "audited": true, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "GET", "path": "/v1/auth/oauth/google/start", "group": "Auth", "roles": "Public", "audited": false, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "GET", "path": "/v1/auth/oauth/google/callback", "group": "Auth", "roles": "Public", "audited": true, "contract": "done", "backend": "done", "frontend": "n/a" },
+    { "method": "POST", "path": "/v1/auth/oauth/exchange", "group": "Auth", "roles": "Public", "audited": false, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "POST", "path": "/v1/auth/refresh", "group": "Auth", "roles": "Refresh Token", "audited": true, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "POST", "path": "/v1/auth/logout", "group": "Auth", "roles": "user, admin", "audited": true, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "GET", "path": "/v1/users/me", "group": "Self", "roles": "user, admin", "audited": false, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "PATCH", "path": "/v1/users/me", "group": "Self", "roles": "user, admin", "audited": true, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "DELETE", "path": "/v1/users/me", "group": "Self", "roles": "user, admin", "audited": true, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "GET", "path": "/v1/admin/users", "group": "Admin", "roles": "admin", "audited": false, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "POST", "path": "/v1/admin/users", "group": "Admin", "roles": "admin", "audited": true, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "GET", "path": "/v1/admin/users/{id}", "group": "Admin", "roles": "admin", "audited": false, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "PATCH", "path": "/v1/admin/users/{id}", "group": "Admin", "roles": "admin", "audited": true, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "DELETE", "path": "/v1/admin/users/{id}", "group": "Admin", "roles": "admin", "audited": true, "contract": "done", "backend": "done", "frontend": "pending" },
+    { "method": "GET", "path": "/v1/admin/audit-logs", "group": "Admin", "roles": "admin", "audited": false, "contract": "done", "backend": "done", "frontend": "pending" }
   ],
   "docs": [
     { "title": "系統架構與部署演進", "desc": "三 Repo 拓樸、Serverless MVP 至 GCP 遷移路線", "path": "docs/architecture.md" },

@@ -1,6 +1,6 @@
 # 資料庫 Schema 設計 (`database-schema.md`)
 
-本系統使用 **PostgreSQL 16/17**（MVP 託管於 **Neon**，後期可原樣遷移至 **GCP Cloud SQL**）。所有主鍵採用應用層產生的 **UUIDv7**（具備時間排序性，對 B-Tree 索引插入友善），時間欄位一律使用 `TIMESTAMPTZ`（UTC）。
+本系統使用 **PostgreSQL 19**（Neon 最新支援主版本，純標準 SQL 語法向下相容 PostgreSQL 18 / **GCP Cloud SQL**）。所有主鍵採用應用層產生的 **UUIDv7**（具備時間排序性，對 B-Tree 索引插入友善），時間欄位一律使用 `TIMESTAMPTZ`（UTC）。
 
 ---
 
