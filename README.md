@@ -12,9 +12,9 @@
 
 | Repo | 角色 | 狀態 | 技術棧 | 託管平台 |
 | :--- | :--- | :--- | :--- | :--- |
-| [**member-system-demo**](https://github.com/brionac626/member-system-demo)（本倉庫） | 架構文件、OpenAPI 契約、追蹤儀表板 | 階段一進行中 | Markdown, OpenAPI 3.1, Vanilla HTML/CSS/JS | GitHub Pages |
-| [**member-service**](https://github.com/brionac626/member-service) | 核心會員管理與驗證微服務（Headless API） | 階段二待建立 | Go, `pgx/v5`, `sqlc`, Neon (PostgreSQL), Resend | GCP Cloud Run |
-| [**member-web-mvp**](https://github.com/brionac626/member-web-mvp) | MVP 展示與基礎管理前端（僅供 MVP 驗證） | 階段三待建立 | Vite, React, TypeScript, Tailwind CSS, shadcn/ui | Cloudflare Pages |
+| [**member-system-demo**](https://github.com/brionac626/member-system-demo)（本倉庫） | 架構文件、OpenAPI 契約、追蹤儀表板 | 階段一已完成（CI 通過） | Markdown, OpenAPI 3.1, Vanilla HTML/CSS/JS | GitHub Pages |
+| [**member-service**](https://github.com/brionac626/member-service) | 核心會員管理與驗證微服務（Headless API） | 階段二實作完成（CI 通過，待部署上雲） | Go 1.27.5, `chi/v5`, `pgx/v5`, `sqlc`, Neon PG 19, Ed25519, Resend | GCP Cloud Run |
+| [**member-web-mvp**](https://github.com/brionac626/member-web-mvp) | MVP 展示與基礎管理前端（僅供 MVP 驗證） | 階段三實作完成（CI 通過，待部署上雲） | Vite, React 19, TypeScript, Tailwind CSS v4, TanStack Query, `pnpm` | Cloudflare Pages |
 
 ---
 

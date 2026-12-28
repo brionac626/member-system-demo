@@ -1,35 +1,35 @@
 {
-  "syncedAt": "2026-12-28T09:40:00Z",
+  "syncedAt": "2026-12-28T16:48:28Z",
   "repos": {
     "brionac626/member-system-demo": {
       "exists": true,
       "state": "active",
       "visibility": "public",
       "defaultBranch": "main",
-      "latestCommitSha": "initial",
-      "pushedAt": "2026-12-28T09:40:00Z",
+      "latestCommitSha": "fcdeff0",
+      "pushedAt": "2026-12-28T12:32:19Z",
       "openIssues": 0,
-      "ciStatus": "pending"
+      "ciStatus": "success"
     },
     "brionac626/member-service": {
-      "exists": false,
-      "state": "planned",
+      "exists": true,
+      "state": "active",
       "visibility": "public",
       "defaultBranch": "main",
-      "latestCommitSha": null,
-      "pushedAt": null,
+      "latestCommitSha": "49b5056",
+      "pushedAt": "2026-12-28T11:17:14Z",
       "openIssues": 0,
-      "ciStatus": "planned"
+      "ciStatus": "success"
     },
     "brionac626/member-web-mvp": {
-      "exists": false,
-      "state": "planned",
+      "exists": true,
+      "state": "active",
       "visibility": "public",
       "defaultBranch": "main",
-      "latestCommitSha": null,
-      "pushedAt": null,
+      "latestCommitSha": "1c6d16a",
+      "pushedAt": "2026-12-28T12:32:05Z",
       "openIssues": 0,
-      "ciStatus": "planned"
+      "ciStatus": "success"
     }
   }
 }
