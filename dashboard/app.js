@@ -182,7 +182,7 @@
           }</span>
           ${
             repo.healthcheckUrl
-              ? `<button type="button" class="btn btn-sm" data-health-url="${escapeHtml(repo.healthcheckUrl)}" data-health-target="${healthAreaId}">檢測 /healthz</button>`
+              ? `<button type="button" class="btn btn-sm" data-health-url="${escapeHtml(repo.healthcheckUrl)}" data-health-target="${healthAreaId}">檢測 /health</button>`
               : `<a class="btn btn-sm" href="${escapeHtml(repo.url)}" target="_blank" rel="noopener noreferrer">前往 Repo</a>`
           }
         </div>

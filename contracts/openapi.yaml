@@ -33,10 +33,10 @@ tags:
     description: 管理員專用端點（需具備 `admin` 角色）
 
 paths:
-  /healthz:
+  /health:
     get:
       tags: [System]
-      operationId: getHealthz
+      operationId: getHealth
       summary: 服務健康檢查
       description: 檢查 API 服務存活狀態與 PostgreSQL 資料庫連線。不寫入稽核紀錄。
       security: []

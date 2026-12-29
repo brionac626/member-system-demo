@@ -137,7 +137,7 @@
     }
   ],
   "endpoints": [
-    { "method": "GET", "path": "/healthz", "group": "System", "roles": "Public", "audited": false, "contract": "done", "backend": "done", "frontend": "n/a" },
+    { "method": "GET", "path": "/health", "group": "System", "roles": "Public", "audited": false, "contract": "done", "backend": "done", "frontend": "n/a" },
     { "method": "GET", "path": "/.well-known/jwks.json", "group": "System", "roles": "Public", "audited": false, "contract": "done", "backend": "done", "frontend": "n/a" },
     { "method": "POST", "path": "/v1/auth/otp/request", "group": "Auth", "roles": "Public", "audited": true, "contract": "done", "backend": "done", "frontend": "done" },
     { "method": "POST", "path": "/v1/auth/otp/verify", "group": "Auth", "roles": "Public", "audited": true, "contract": "done", "backend": "done", "frontend": "done" },

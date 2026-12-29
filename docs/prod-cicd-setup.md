@@ -217,7 +217,7 @@ unset OTP_PEPPER_VAL
      ```bash
      git tag v0.1.0 && git push origin v0.1.0
      ```
-   * 確認 workflow 內建的 Smoke Test（`<pages-url>/api/healthz`）回傳 `status: "ok"` 且 `database: "ok"`。
+   * 確認 workflow 內建的 Smoke Test（`<pages-url>/api/health`）回傳 `status: "ok"` 且 `database: "ok"`。
 
 ---
 

@@ -19,7 +19,7 @@
 
 | 端點 | Public | `user` | `admin` | 權限規則與安全限制 |
 | :--- | :---: | :---: | :---: | :--- |
-| `GET /healthz` | ✅ | ✅ | ✅ | 系統健康檢查 |
+| `GET /health` | ✅ | ✅ | ✅ | 系統健康檢查 |
 | `GET /.well-known/jwks.json` | ✅ | ✅ | ✅ | 公鑰探索端點 |
 | `POST /v1/auth/otp/request` | ✅ | ✅ | ✅ | 雙重 Rate Limit（IP + Email） |
 | `POST /v1/auth/otp/verify` | ✅ | ✅ | ✅ | 首次驗證自動建立 `user`（或在 bootstrap 名單中建立 `admin`） |
@@ -62,7 +62,7 @@
 
 ### 4.1 紀錄範圍（ADR-004）
 * **必須記錄**：所有**認證事件**與所有**資料寫入操作（Create / Update / Delete / Role & Status Change）**。
-* **不予記錄**：單純讀取操作（`GET /healthz`、`GET /.well-known/jwks.json`、`GET /v1/users/me`、`GET /v1/admin/users*`、`GET /v1/admin/audit-logs`），避免主庫無謂膨脹。
+* **不予記錄**：單純讀取操作（`GET /health`、`GET /.well-known/jwks.json`、`GET /v1/users/me`、`GET /v1/admin/users*`、`GET /v1/admin/audit-logs`），避免主庫無謂膨脹。
 * **原子性保證**：所有會改動資料庫的操作，都必須在**同一個 PostgreSQL Transaction** 內寫入 `audit_logs`。若稽核寫入失敗，整個業務操作必須 Rollback。
 
 ### 4.2 標準化事件清單（`action`）
