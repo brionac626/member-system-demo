@@ -194,7 +194,7 @@ unset OTP_PEPPER_VAL
 
 * `MEMBER_API_ORIGIN` = `https://<cloud-run-url>`（不要加結尾斜線）
 
-> **注意**：`wrangler pages deploy` 執行時已固定帶入 `--branch=main`，確保每次推送 `v*` tag 都更新 Production 網址而非產生臨時 preview 網址。
+> **注意**：`deploy-prod.yml` 固定帶入 `--branch=main`，確保每次推送 `v*` tag 都更新 Production 網址而非產生臨時 preview 網址；同時直接呼叫 `npx --yes wrangler@4` 而非 `cloudflare/wrangler-action`，以避免 action 動態執行 `pnpm add` 時在 `pnpm@12` 下觸發 `workerd` 的 `ERR_PNPM_IGNORED_BUILDS` 錯誤。
 
 ---
 
