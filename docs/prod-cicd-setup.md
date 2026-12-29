@@ -110,9 +110,8 @@ gcloud iam workload-identity-pools providers describe "${WIF_PROVIDER}" \
 先產生 Ed25519 私鑰與隨機 `OTP_PEPPER`：
 
 ```bash
-# 1. 產生 Ed25519 PKCS#8 私鑰並轉成單行 \n 格式
+# 1. 產生 Ed25519 PKCS#8 私鑰（直接保留原始多行 PEM，無須轉單行 \n）
 openssl genpkey -algorithm ED25519 -out /tmp/ed25519-private.pem
-JWT_KEY_ONE_LINE="$(awk 'NF {sub(/\r/, ""); printf "%s\\n",$0;}' /tmp/ed25519-private.pem)"
 
 # 2. 產生 OTP Pepper (64 hex chars = 32 bytes)
 OTP_PEPPER_VAL="$(openssl rand -hex 32)"
@@ -120,9 +119,11 @@ OTP_PEPPER_VAL="$(openssl rand -hex 32)"
 
 建立 6 個 Secret（執行前請替換佔位值），並授權 Cloud Run Runtime SA 讀取：
 
+> Cloud Run 掛載 Secret Manager **原生支援多行**；直接以 `--data-file=/tmp/ed25519-private.pem` 寫入原始 PEM，可避免手動轉單行時發生雙重跳脫（`\\n`）或引號殘留，導致啟動出現 `failed to decode PEM block`。
+
 ```bash
 printf '%s' "postgres://<NEON_POOLED_URL_WITH_-pooler>" | gcloud secrets create member-prod-db-url --data-file=-
-printf '%s' "${JWT_KEY_ONE_LINE}"                     | gcloud secrets create member-prod-jwt-key --data-file=-
+gcloud secrets create member-prod-jwt-key --data-file=/tmp/ed25519-private.pem
 printf '%s' "${OTP_PEPPER_VAL}"                       | gcloud secrets create member-prod-otp-pepper --data-file=-
 printf '%s' "<RESEND_API_KEY>"                        | gcloud secrets create member-prod-resend-key --data-file=-
 printf '%s' "<GOOGLE_CLIENT_SECRET>"                  | gcloud secrets create member-prod-google-secret --data-file=-
@@ -143,10 +144,10 @@ done
 
 # 清除本地暫存私鑰
 rm -f /tmp/ed25519-private.pem
-unset JWT_KEY_ONE_LINE OTP_PEPPER_VAL
+unset OTP_PEPPER_VAL
 ```
 
-> 若之後要更新 Secret，請使用 `printf '%s' "<新值>" | gcloud secrets versions add <SECRET_NAME> --data-file=-`。
+> 若之後要更新 Secret，一般字串請使用 `printf '%s' "<新值>" | gcloud secrets versions add <SECRET_NAME> --data-file=-`；若要更新 JWT 私鑰，請直接用 `gcloud secrets versions add member-prod-jwt-key --data-file=/path/to/ed25519-private.pem`。
 
 ---
 
